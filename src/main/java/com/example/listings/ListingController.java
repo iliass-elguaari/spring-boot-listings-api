@@ -19,14 +19,17 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-@RestController 
+@RestController
 @RequestMapping("/listings")
+@Tag(name = "Listings", description = "Student housing listings")
 public class ListingController {
 
     static final String TOTAL_COUNT_HEADER = "X-Total-Count";
@@ -46,6 +49,7 @@ public class ListingController {
     // sort=rent lists the cheapest first, sort=-rent the most expensive first,
     // sort=newest the most recently added first.
     // page and size (default 20, max 100) return one page at a time.
+    @Operation(summary = "List listings", description = "Search by address (q), filter by maxRent and minBedrooms, sort by rent or newest, and page with page/size. X-Total-Count holds the number of matches.")
     @GetMapping
     public ResponseEntity<List<Listing>> getListings(
             @RequestParam(required = false) @Min(value = 0, message = "maxRent cannot be negative") Integer maxRent,
@@ -87,6 +91,7 @@ public class ListingController {
         return byRent.and(Sort.by("id"));
     }
 
+    @Operation(summary = "Get one listing", description = "404 if there is no listing with that id.")
     @GetMapping("/{id}")
     public ResponseEntity<Listing> getListing(@PathVariable Long id){
         return repository.findById(id)
@@ -94,6 +99,7 @@ public class ListingController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    @Operation(summary = "Replace a listing", description = "Same validation as adding one. 404 if there is no listing with that id.")
     @PutMapping("/{id}")
     public ResponseEntity<Listing> updateListing(@PathVariable Long id, @Valid @RequestBody Listing changes){
         return repository.findById(id)
@@ -106,6 +112,7 @@ public class ListingController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    @Operation(summary = "Delete a listing", description = "204 when deleted, 404 if there is no listing with that id.")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteListing(@PathVariable Long id){
         if (!repository.existsById(id)){
@@ -116,6 +123,7 @@ public class ListingController {
     }
 
     // 201 Created with a Location header pointing at the new listing, e.g. /listings/7
+    @Operation(summary = "Add a listing", description = "201 Created with a Location header. Any id or timestamps in the body are ignored.")
     @PostMapping
     public ResponseEntity<Listing> addListing(@Valid @RequestBody Listing listing, UriComponentsBuilder uri){
         // The database assigns ids. Without this, a body with "id": 1 would
