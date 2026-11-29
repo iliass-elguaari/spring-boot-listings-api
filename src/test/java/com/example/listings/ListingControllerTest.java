@@ -421,4 +421,26 @@ class ListingControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].address").value("1 Nicholas St"));
     }
+
+    @Test
+    void availableFromIsSavedAndReturnedAsAnIsoDate() throws Exception {
+        when(repository.save(any(Listing.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        mvc.perform(post("/listings").contentType(MediaType.APPLICATION_JSON).content(
+                        "{\"address\":\"1 Nicholas St\",\"monthlyRent\":800,\"bedrooms\":1,\"availableFrom\":\"2027-01-01\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.availableFrom").value("2027-01-01"));
+    }
+
+    @Test
+    void putUpdatesAvailableFrom() throws Exception {
+        Listing existing = listing("1 Nicholas St", 800, 1);
+        when(repository.findById(1L)).thenReturn(Optional.of(existing));
+        when(repository.save(any(Listing.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        mvc.perform(put("/listings/1").contentType(MediaType.APPLICATION_JSON).content(
+                        "{\"address\":\"1 Nicholas St\",\"monthlyRent\":800,\"bedrooms\":1,\"availableFrom\":\"2027-05-01\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.availableFrom").value("2027-05-01"));
+    }
 }

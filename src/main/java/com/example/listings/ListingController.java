@@ -107,6 +107,7 @@ public class ListingController {
                     existing.setAddress(changes.getAddress());
                     existing.setMonthlyRent(changes.getMonthlyRent());
                     existing.setBedrooms(changes.getBedrooms());
+                    existing.setAvailableFrom(changes.getAvailableFrom());
                     return ResponseEntity.ok(repository.save(existing));
                 })
                 .orElse(ResponseEntity.notFound().build());

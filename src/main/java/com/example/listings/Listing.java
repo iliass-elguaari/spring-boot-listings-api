@@ -1,6 +1,7 @@
 package com.example.listings;
 
 import java.time.Instant;
+import java.time.LocalDate;
 
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -33,6 +34,9 @@ public class Listing {
 
     @Min(value = 0, message = "bedrooms cannot be negative")
     private int bedrooms;
+
+    // First day a tenant can move in. Null means available now.
+    private LocalDate availableFrom;
 
     // Set by Hibernate when the row is inserted and on every update.
     // READ_ONLY means clients see them in responses but can't send their own.
@@ -81,6 +85,12 @@ public class Listing {
     }
     public void setUpdatedAt(Instant updatedAt) {
         this.updatedAt = updatedAt;
+    }
+    public LocalDate getAvailableFrom() {
+        return availableFrom;
+    }
+    public void setAvailableFrom(LocalDate availableFrom) {
+        this.availableFrom = availableFrom;
     }
 
 }
