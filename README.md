@@ -23,6 +23,9 @@ A small REST API for student housing listings, built to learn Spring Boot and Po
 ## API docs
 With the app running, open `localhost:8080/swagger-ui.html` for interactive docs: every endpoint, its parameters and responses, with a "Try it out" button. The raw OpenAPI spec is at `localhost:8080/v3/api-docs`, generated from the code by springdoc so it never goes stale.
 
+## Health check
+`GET /actuator/health` answers `{"status":"UP"}` when the app and its database connection are working, and `503` with `DOWN` when they aren't. `/actuator/health/liveness` and `/actuator/health/readiness` are there for hosts like Kubernetes or Render that restart or hold traffic from an unhealthy app. No other actuator endpoints are exposed.
+
 ## Errors
 Every bad request gets `400 Bad Request` in the same format, with one message per problem, so a client only has to handle one shape:
 
@@ -84,6 +87,7 @@ No Postgres is needed: the tests run on an in-memory H2 database.
 - **ListingControllerTest**: `@WebMvcTest` with a mocked repository, covering every endpoint, validation errors, filters and sorting
 - **ListingRepositoryTest**: `@DataJpaTest` that runs the real search, filter and sort queries against H2
 - **ListingsApplicationTests**: checks the whole app starts
+- **ApiDocsTest** and **HealthCheckTest**: start the app and check the Swagger docs and health endpoints respond, and that nothing else under `/actuator` is exposed
 
 ## Stack
 Java, Spring Boot, Spring Data JPA, PostgreSQL, Maven
