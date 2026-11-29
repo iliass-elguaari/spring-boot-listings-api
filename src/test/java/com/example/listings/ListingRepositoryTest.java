@@ -3,6 +3,7 @@ package com.example.listings;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -148,5 +149,23 @@ class ListingRepositoryTest {
         List<Listing> newestFirst = repository.findAll(
                 Sort.by(Sort.Order.desc("createdAt").nullsLast(), Sort.Order.desc("id")));
         assertThat(newestFirst.get(0).getAddress()).isEqualTo("1 Nicholas St");
+    }
+
+    @Test
+    void availableByKeepsListingsYouCanMoveIntoByThatDate() {
+        Listing january = listing("10 Daly Ave", 900, 1);
+        january.setAvailableFrom(LocalDate.of(2027, 1, 1));
+        Listing may = listing("20 Wilbrod St", 1100, 2);
+        may.setAvailableFrom(LocalDate.of(2027, 5, 1));
+        repository.saveAll(List.of(january, may));
+
+        // The seeded listings have no date, so they count as available now.
+        assertThat(addresses(repository.findAll(ListingSpecs.matching(null, null, null, LocalDate.of(2027, 1, 1)))))
+                .contains("10 Daly Ave", "75 Laurier Ave E")
+                .doesNotContain("20 Wilbrod St");
+        assertThat(addresses(repository.findAll(ListingSpecs.matching(null, null, null, LocalDate.of(2026, 12, 31)))))
+                .doesNotContain("10 Daly Ave", "20 Wilbrod St");
+        assertThat(addresses(repository.findAll(ListingSpecs.matching(1000, 1, "daly", LocalDate.of(2027, 6, 1)))))
+                .containsExactly("10 Daly Ave");
     }
 }

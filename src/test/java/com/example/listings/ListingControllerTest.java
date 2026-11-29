@@ -443,4 +443,20 @@ class ListingControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.availableFrom").value("2027-05-01"));
     }
+
+    @Test
+    void availableByAcceptsAnIsoDate() throws Exception {
+        when(repository.findAll(anySpec(), any(Sort.class))).thenReturn(List.of(listing("10 Daly Ave", 900, 1)));
+
+        mvc.perform(get("/listings").param("availableBy", "2027-01-01"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].address").value("10 Daly Ave"));
+    }
+
+    @Test
+    void availableByThatIsNotADateIsRejected() throws Exception {
+        mvc.perform(get("/listings").param("availableBy", "soon"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.availableBy").value("availableBy must be a date like 2027-01-01"));
+    }
 }
