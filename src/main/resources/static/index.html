@@ -25,7 +25,7 @@
           <input name="address" required maxlength="200" placeholder="75 Laurier Ave E, Ottawa">
           <span class="field-error" data-for="address"></span>
         </label>
-        <div class="row">
+        <div class="row three">
           <label>Monthly rent ($)
             <input name="monthlyRent" type="number" min="0" step="1" required placeholder="950">
             <span class="field-error" data-for="monthlyRent"></span>
@@ -33,6 +33,10 @@
           <label>Bedrooms
             <input name="bedrooms" type="number" min="0" step="1" required placeholder="1">
             <span class="field-error" data-for="bedrooms"></span>
+          </label>
+          <label>Available from <span class="hint">(blank = now)</span>
+            <input name="availableFrom" type="date">
+            <span class="field-error" data-for="availableFrom"></span>
           </label>
         </div>
         <div class="actions">
@@ -64,9 +68,14 @@
           <button type="button" id="clear-filter" class="ghost">Clear</button>
         </form>
       </div>
-      <label class="search">Search address
-        <input id="search" type="search" maxlength="100" placeholder="e.g. Laurier" autocomplete="off">
-      </label>
+      <div class="search-row">
+        <label class="search">Search address
+          <input id="search" type="search" maxlength="100" placeholder="e.g. Laurier" autocomplete="off">
+        </label>
+        <label class="move-in">Move in by
+          <input id="available-by" type="date">
+        </label>
+      </div>
       <p id="list-error" class="error" role="alert"></p>
       <ul id="listings" class="listings"></ul>
       <button type="button" id="load-more" class="ghost load-more" hidden>Load more</button>

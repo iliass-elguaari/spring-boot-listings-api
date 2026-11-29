@@ -20,7 +20,7 @@ function demoLoad() {
   const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString();
   return [
     { id: 1, address: "75 Laurier Ave E, Ottawa", monthlyRent: 950, bedrooms: 1, createdAt: daysAgo(6) },
-    { id: 2, address: "200 Rideau St, Ottawa", monthlyRent: 1400, bedrooms: 2, createdAt: daysAgo(3) },
+    { id: 2, address: "200 Rideau St, Ottawa", monthlyRent: 1400, bedrooms: 2, availableFrom: "2027-01-01", createdAt: daysAgo(3) },
     { id: 3, address: "45 Mann Ave, Ottawa", monthlyRent: 780, bedrooms: 1, createdAt: daysAgo(1) },
   ];
 }
@@ -33,13 +33,14 @@ function demoSave(list) {
 // and sort ("", "rent", "-rent" or "newest"). Returns one page: { items, total }.
 const PAGE_SIZE = 10;
 async function fetchListings(filters, page) {
-  const { maxRent, minBedrooms, q, sort } = filters;
+  const { maxRent, minBedrooms, q, availableBy, sort } = filters;
   if (!demo) {
     try {
       const params = new URLSearchParams();
       if (maxRent != null) params.set("maxRent", maxRent);
       if (minBedrooms != null) params.set("minBedrooms", minBedrooms);
       if (q) params.set("q", q);
+      if (availableBy) params.set("availableBy", availableBy);
       if (sort) params.set("sort", sort);
       params.set("page", page);
       params.set("size", PAGE_SIZE);
@@ -60,7 +61,8 @@ async function fetchListings(filters, page) {
   const matches = demoLoad().filter((l) =>
     (!q || l.address.toLowerCase().includes(q.toLowerCase())) &&
     (maxRent == null || l.monthlyRent <= maxRent) &&
-    (minBedrooms == null || l.bedrooms >= minBedrooms));
+    (minBedrooms == null || l.bedrooms >= minBedrooms) &&
+    (!availableBy || !l.availableFrom || l.availableFrom <= availableBy));
   // Same order as the API: by rent or newest when asked, ties and the default by id.
   const time = (l) => (l.createdAt ? Date.parse(l.createdAt) : -Infinity);
   if (sort === "newest") {
@@ -123,7 +125,7 @@ async function deleteListing(id) {
 
 // ---- form state ----
 // The page shows the cheapest listings first unless the visitor picks another order.
-let filters = { maxRent: null, minBedrooms: null, q: "", sort: "rent" };
+let filters = { maxRent: null, minBedrooms: null, q: "", availableBy: "", sort: "rent" };
 let editingId = null;
 
 function showFieldErrors(fields) {
@@ -141,6 +143,7 @@ function startEdit(listing) {
   f.address.value = listing.address;
   f.monthlyRent.value = listing.monthlyRent;
   f.bedrooms.value = listing.bedrooms;
+  f.availableFrom.value = listing.availableFrom || "";
   $("form-title").textContent = "Edit listing";
   $("submit-btn").textContent = "Save changes";
   $("cancel-edit").hidden = false;
@@ -162,6 +165,18 @@ function stopEdit() {
 }
 
 // ---- rendering ----
+
+// "Available now" when there's no date or it has passed, otherwise "Available Jan 1".
+// The API sends plain dates ("2027-01-01"); build them in local time so they don't shift a day.
+function availability(isoDate) {
+  if (!isoDate) return "Available now";
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const date = new Date(y, m - 1, d);
+  if (date <= new Date()) return "Available now";
+  const opts = { month: "short", day: "numeric" };
+  if (y !== new Date().getFullYear()) opts.year = "numeric";
+  return `Available ${date.toLocaleDateString("en-CA", opts)}`;
+}
 
 // "Nov 27", or "Nov 27, 2025" when it isn't this year.
 function addedOn(iso) {
@@ -208,7 +223,9 @@ function drawList(list) {
     const meta = document.createElement("div");
     meta.className = "meta";
     const beds = `${l.bedrooms} bedroom${l.bedrooms === 1 ? "" : "s"}`;
-    meta.textContent = l.createdAt ? `${beds} · Added ${addedOn(l.createdAt)}` : beds;
+    const parts = [beds, availability(l.availableFrom)];
+    if (l.createdAt) parts.push(`Added ${addedOn(l.createdAt)}`);
+    meta.textContent = parts.join(" · ");
     info.append(addr, meta);
 
     const right = document.createElement("div");
@@ -251,6 +268,7 @@ $("add-form").addEventListener("submit", async (e) => {
   const address = f.address.value.trim();
   const monthlyRent = Number(f.monthlyRent.value);
   const bedrooms = Number(f.bedrooms.value);
+  const availableFrom = f.availableFrom.value || null; // "YYYY-MM-DD" from the date input
 
   // Same rules as the API, checked here first so the user gets instant feedback.
   const fields = {};
@@ -268,7 +286,7 @@ $("add-form").addEventListener("submit", async (e) => {
   }
   err.textContent = "";
   try {
-    await saveListing({ address, monthlyRent, bedrooms }, editingId);
+    await saveListing({ address, monthlyRent, bedrooms, availableFrom }, editingId);
     if (editingId != null) stopEdit();
     else { f.reset(); render(); }
   } catch (ex) {
@@ -295,7 +313,8 @@ $("filter-form").addEventListener("submit", (e) => {
 $("clear-filter").addEventListener("click", () => {
   $("filter-form").reset();
   $("search").value = "";
-  filters = { maxRent: null, minBedrooms: null, q: "", sort: "rent" };
+  $("available-by").value = "";
+  filters = { maxRent: null, minBedrooms: null, q: "", availableBy: "", sort: "rent" };
   render();
 });
 
@@ -318,6 +337,12 @@ $("search").addEventListener("input", (e) => {
 $("load-more").addEventListener("click", () => {
   page += 1;
   loadPage(true);
+});
+
+// The move-in date applies as soon as it's picked, like the search box.
+$("available-by").addEventListener("change", (e) => {
+  filters = { ...filters, availableBy: e.target.value };
+  render();
 });
 
 render();
