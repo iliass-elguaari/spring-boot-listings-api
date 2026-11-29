@@ -1,12 +1,14 @@
 package com.example.listings;
 
 import java.net.URI;
+import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -46,20 +48,22 @@ public class ListingController {
     // Both filters are optional and can be combined:
     // GET /listings?maxRent=1000&minBedrooms=2&q=laurier
     // q matches any listing whose address contains the text, ignoring case.
+    // availableBy=2027-01-01 keeps listings you can move into by that date.
     // sort=rent lists the cheapest first, sort=-rent the most expensive first,
     // sort=newest the most recently added first.
     // page and size (default 20, max 100) return one page at a time.
-    @Operation(summary = "List listings", description = "Search by address (q), filter by maxRent and minBedrooms, sort by rent or newest, and page with page/size. X-Total-Count holds the number of matches.")
+    @Operation(summary = "List listings", description = "Search by address (q), filter by maxRent, minBedrooms and availableBy (move-in date, YYYY-MM-DD), sort by rent or newest, and page with page/size. X-Total-Count holds the number of matches.")
     @GetMapping
     public ResponseEntity<List<Listing>> getListings(
             @RequestParam(required = false) @Min(value = 0, message = "maxRent cannot be negative") Integer maxRent,
             @RequestParam(required = false) @Min(value = 0, message = "minBedrooms cannot be negative") Integer minBedrooms,
             @RequestParam(required = false) @Size(max = 100, message = "q must be at most 100 characters") String q,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate availableBy,
             @RequestParam(required = false) @Pattern(regexp = "-?rent|newest", message = "sort must be rent, -rent or newest") String sort,
             @RequestParam(required = false) @Min(value = 0, message = "page cannot be negative") Integer page,
             @RequestParam(required = false) @Min(value = 1, message = "size must be between 1 and " + MAX_PAGE_SIZE)
                     @Max(value = MAX_PAGE_SIZE, message = "size must be between 1 and " + MAX_PAGE_SIZE) Integer size){
-        Specification<Listing> filters = ListingSpecs.matching(maxRent, minBedrooms, q);
+        Specification<Listing> filters = ListingSpecs.matching(maxRent, minBedrooms, q, availableBy);
         Sort order = toSort(sort);
 
         // Without page or size the whole (filtered) list comes back, as before.

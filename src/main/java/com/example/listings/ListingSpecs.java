@@ -1,5 +1,6 @@
 package com.example.listings;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -32,8 +33,19 @@ public final class ListingSpecs {
         return (root, query, cb) -> cb.like(cb.lower(root.get("address")), pattern, '\\');
     }
 
-    // Null filters (and a blank search) are skipped; with no filters every listing matches.
+    // Listings you can move into on or before the date. No date set means available now.
+    public static Specification<Listing> availableBy(LocalDate date) {
+        return (root, query, cb) -> cb.or(
+                cb.isNull(root.get("availableFrom")),
+                cb.lessThanOrEqualTo(root.get("availableFrom"), date));
+    }
+
     public static Specification<Listing> matching(Integer maxRent, Integer minBedrooms, String q) {
+        return matching(maxRent, minBedrooms, q, null);
+    }
+
+    // Null filters (and a blank search) are skipped; with no filters every listing matches.
+    public static Specification<Listing> matching(Integer maxRent, Integer minBedrooms, String q, LocalDate availableBy) {
         List<Specification<Listing>> filters = new ArrayList<>();
         if (q != null && !q.isBlank()) {
             filters.add(addressContains(q.strip()));
@@ -43,6 +55,9 @@ public final class ListingSpecs {
         }
         if (minBedrooms != null) {
             filters.add(bedroomsAtLeast(minBedrooms));
+        }
+        if (availableBy != null) {
+            filters.add(availableBy(availableBy));
         }
         return filters.isEmpty() ? Specification.unrestricted() : Specification.allOf(filters);
     }

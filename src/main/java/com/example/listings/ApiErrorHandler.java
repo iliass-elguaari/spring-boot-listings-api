@@ -1,5 +1,6 @@
 package com.example.listings;
 
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -48,9 +49,12 @@ public class ApiErrorHandler {
         return badRequest(Map.of("body", "request body must be valid JSON with address, monthlyRent and bedrooms"));
     }
 
-    // A query or path value that isn't a number, e.g. ?maxRent=abc or /listings/abc
+    // A query or path value of the wrong type, e.g. ?maxRent=abc, /listings/abc or ?availableBy=soon
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<Map<String, Map<String, String>>> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
-        return badRequest(Map.of(e.getName(), e.getName() + " must be a whole number"));
+        String expected = LocalDate.class.equals(e.getRequiredType())
+                ? " must be a date like 2027-01-01"
+                : " must be a whole number";
+        return badRequest(Map.of(e.getName(), e.getName() + expected));
     }
 }
