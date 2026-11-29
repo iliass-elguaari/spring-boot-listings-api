@@ -19,6 +19,9 @@ A small REST API for student housing listings, built to learn Spring Boot and Po
 - `PUT /listings/{id}` replaces a listing's address, rent and bedrooms (same validation as `POST`), or `404 Not Found`
 - `DELETE /listings/{id}` removes a listing (`204 No Content`), or `404 Not Found`
 
+## API docs
+With the app running, open `localhost:8080/swagger-ui.html` for interactive docs: every endpoint, its parameters and responses, with a "Try it out" button. The raw OpenAPI spec is at `localhost:8080/v3/api-docs`, generated from the code by springdoc so it never goes stale.
+
 ## Errors
 Every bad request gets `400 Bad Request` in the same format, with one message per problem, so a client only has to handle one shape:
 
