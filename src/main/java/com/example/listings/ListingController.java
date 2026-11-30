@@ -47,14 +47,16 @@ public class ListingController {
 
     // Both filters are optional and can be combined:
     // GET /listings?maxRent=1000&minBedrooms=2&q=laurier
+    // minRent and maxRent together give a rent range; minRent above maxRent is a 400.
     // q matches any listing whose address contains the text, ignoring case.
     // availableBy=2027-01-01 keeps listings you can move into by that date.
     // sort=rent lists the cheapest first, sort=-rent the most expensive first,
     // sort=newest the most recently added first.
     // page and size (default 20, max 100) return one page at a time.
-    @Operation(summary = "List listings", description = "Search by address (q), filter by maxRent, minBedrooms and availableBy (move-in date, YYYY-MM-DD), sort by rent or newest, and page with page/size. X-Total-Count holds the number of matches.")
+    @Operation(summary = "List listings", description = "Search by address (q), filter by a rent range (minRent, maxRent), minBedrooms and availableBy (move-in date, YYYY-MM-DD), sort by rent or newest, and page with page/size. X-Total-Count holds the number of matches.")
     @GetMapping
     public ResponseEntity<List<Listing>> getListings(
+            @RequestParam(required = false) @Min(value = 0, message = "minRent cannot be negative") Integer minRent,
             @RequestParam(required = false) @Min(value = 0, message = "maxRent cannot be negative") Integer maxRent,
             @RequestParam(required = false) @Min(value = 0, message = "minBedrooms cannot be negative") Integer minBedrooms,
             @RequestParam(required = false) @Size(max = 100, message = "q must be at most 100 characters") String q,
@@ -63,7 +65,10 @@ public class ListingController {
             @RequestParam(required = false) @Min(value = 0, message = "page cannot be negative") Integer page,
             @RequestParam(required = false) @Min(value = 1, message = "size must be between 1 and " + MAX_PAGE_SIZE)
                     @Max(value = MAX_PAGE_SIZE, message = "size must be between 1 and " + MAX_PAGE_SIZE) Integer size){
-        Specification<Listing> filters = ListingSpecs.matching(maxRent, minBedrooms, q, availableBy);
+        if (minRent != null && maxRent != null && minRent > maxRent){
+            throw new InvalidFilterException("minRent", "minRent cannot be more than maxRent");
+        }
+        Specification<Listing> filters = ListingSpecs.matching(minRent, maxRent, minBedrooms, q, availableBy);
         Sort order = toSort(sort);
 
         // Without page or size the whole (filtered) list comes back, as before.

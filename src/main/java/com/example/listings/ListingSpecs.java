@@ -19,6 +19,10 @@ public final class ListingSpecs {
         return (root, query, cb) -> cb.lessThanOrEqualTo(root.get("monthlyRent"), maxRent);
     }
 
+    public static Specification<Listing> rentAtLeast(int minRent) {
+        return (root, query, cb) -> cb.greaterThanOrEqualTo(root.get("monthlyRent"), minRent);
+    }
+
     public static Specification<Listing> bedroomsAtLeast(int minBedrooms) {
         return (root, query, cb) -> cb.greaterThanOrEqualTo(root.get("bedrooms"), minBedrooms);
     }
@@ -44,11 +48,18 @@ public final class ListingSpecs {
         return matching(maxRent, minBedrooms, q, null);
     }
 
-    // Null filters (and a blank search) are skipped; with no filters every listing matches.
     public static Specification<Listing> matching(Integer maxRent, Integer minBedrooms, String q, LocalDate availableBy) {
+        return matching(null, maxRent, minBedrooms, q, availableBy);
+    }
+
+    // Null filters (and a blank search) are skipped; with no filters every listing matches.
+    public static Specification<Listing> matching(Integer minRent, Integer maxRent, Integer minBedrooms, String q, LocalDate availableBy) {
         List<Specification<Listing>> filters = new ArrayList<>();
         if (q != null && !q.isBlank()) {
             filters.add(addressContains(q.strip()));
+        }
+        if (minRent != null) {
+            filters.add(rentAtLeast(minRent));
         }
         if (maxRent != null) {
             filters.add(rentAtMost(maxRent));

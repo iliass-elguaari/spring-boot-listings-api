@@ -49,6 +49,12 @@ public class ApiErrorHandler {
         return badRequest(Map.of("body", "request body must be valid JSON with address, monthlyRent and bedrooms"));
     }
 
+    // Filters that contradict each other, e.g. ?minRent=2000&maxRent=1000
+    @ExceptionHandler(InvalidFilterException.class)
+    public ResponseEntity<Map<String, Map<String, String>>> handleInvalidFilter(InvalidFilterException e) {
+        return badRequest(Map.of(e.getParameter(), e.getMessage()));
+    }
+
     // A query or path value of the wrong type, e.g. ?maxRent=abc, /listings/abc or ?availableBy=soon
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<Map<String, Map<String, String>>> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
