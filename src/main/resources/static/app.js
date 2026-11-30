@@ -29,14 +29,15 @@ function demoSave(list) {
 }
 
 // ---- API calls with demo fallback ----
-// filters: { maxRent, minBedrooms } (each a number or null), q (address search text)
+// filters: { minRent, maxRent, minBedrooms } (each a number or null), q (address search text)
 // and sort ("", "rent", "-rent" or "newest"). Returns one page: { items, total }.
 const PAGE_SIZE = 10;
 async function fetchListings(filters, page) {
-  const { maxRent, minBedrooms, q, availableBy, sort } = filters;
+  const { minRent, maxRent, minBedrooms, q, availableBy, sort } = filters;
   if (!demo) {
     try {
       const params = new URLSearchParams();
+      if (minRent != null) params.set("minRent", minRent);
       if (maxRent != null) params.set("maxRent", maxRent);
       if (minBedrooms != null) params.set("minBedrooms", minBedrooms);
       if (q) params.set("q", q);
@@ -60,6 +61,7 @@ async function fetchListings(filters, page) {
   }
   const matches = demoLoad().filter((l) =>
     (!q || l.address.toLowerCase().includes(q.toLowerCase())) &&
+    (minRent == null || l.monthlyRent >= minRent) &&
     (maxRent == null || l.monthlyRent <= maxRent) &&
     (minBedrooms == null || l.bedrooms >= minBedrooms) &&
     (!availableBy || !l.availableFrom || l.availableFrom <= availableBy));
@@ -125,7 +127,7 @@ async function deleteListing(id) {
 
 // ---- form state ----
 // The page shows the cheapest listings first unless the visitor picks another order.
-let filters = { maxRent: null, minBedrooms: null, q: "", availableBy: "", sort: "rent" };
+let filters = { minRent: null, maxRent: null, minBedrooms: null, q: "", availableBy: "", sort: "rent" };
 let editingId = null;
 
 function showFieldErrors(fields) {
@@ -300,13 +302,18 @@ $("cancel-edit").addEventListener("click", stopEdit);
 $("filter-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const read = (input) => (input.value === "" ? null : Number(input.value));
+  const minRent = read(e.target.minRent);
   const maxRent = read(e.target.maxRent);
   const minBedrooms = read(e.target.minBedrooms);
-  if ((maxRent != null && maxRent < 0) || (minBedrooms != null && minBedrooms < 0)) {
+  if ([minRent, maxRent, minBedrooms].some((v) => v != null && v < 0)) {
     $("list-error").textContent = "Filters cannot be negative.";
     return;
   }
-  filters = { ...filters, maxRent, minBedrooms, sort: e.target.sort.value };
+  if (minRent != null && maxRent != null && minRent > maxRent) {
+    $("list-error").textContent = "Min rent cannot be more than max rent.";
+    return;
+  }
+  filters = { ...filters, minRent, maxRent, minBedrooms, sort: e.target.sort.value };
   render();
 });
 
@@ -314,7 +321,7 @@ $("clear-filter").addEventListener("click", () => {
   $("filter-form").reset();
   $("search").value = "";
   $("available-by").value = "";
-  filters = { maxRent: null, minBedrooms: null, q: "", availableBy: "", sort: "rent" };
+  filters = { minRent: null, maxRent: null, minBedrooms: null, q: "", availableBy: "", sort: "rent" };
   render();
 });
 
