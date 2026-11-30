@@ -8,11 +8,12 @@ A small REST API for student housing listings, built to learn Spring Boot and Po
 - `POST /listings` adds a listing (address, monthly rent, bedrooms) and answers `201 Created` with a `Location` header pointing at it, e.g. `/listings/7`. The database picks the id, so an `id` in the body is ignored
 - `GET /listings` returns all listings
 - `GET /listings?maxRent=1000` returns listings at or under a rent
+- `GET /listings?minRent=800&maxRent=1200` returns listings in a rent range (both ends included). `minRent` works on its own too. A `minRent` above `maxRent` gets `400 Bad Request` under `minRent`
 - `GET /listings?minBedrooms=2` returns listings with at least that many bedrooms
 - Both filters combine: `GET /listings?maxRent=1500&minBedrooms=2`. A negative filter gets `400 Bad Request` in the same error format as below
 - `GET /listings?availableBy=2027-01-01` returns listings you can move into by that date. A listing's optional `availableFrom` date (`YYYY-MM-DD`) says when it frees up; no date means available now
 - `GET /listings?q=laurier` returns listings whose address contains the text, ignoring case (at most 100 characters)
-- All of these combine: `GET /listings?q=rideau&maxRent=1500&minBedrooms=2&availableBy=2027-01-01&sort=-rent`
+- All of these combine: `GET /listings?q=rideau&minRent=1000&maxRent=1500&minBedrooms=2&availableBy=2027-01-01&sort=-rent`
 - `GET /listings?sort=rent` lists the cheapest first, `sort=-rent` the most expensive first and `sort=newest` the most recently added first. It works with the filters too: `GET /listings?maxRent=1500&sort=-rent`. Any other value gets `400 Bad Request`
 - `GET /listings?page=0&size=20` returns one page at a time (size 1 to 100; `page` alone uses 20). Without `page` or `size` every match comes back. Either way the `X-Total-Count` header says how many listings match in total, so a client knows whether there's another page
 - Every listing includes `createdAt` and `updatedAt` (ISO 8601, UTC). The server sets them: `createdAt` when the listing is added and `updatedAt` on every edit, and any values a client sends are ignored
@@ -37,8 +38,9 @@ Every bad request gets `400 Bad Request` in the same format, with one message pe
 | --- | --- | --- |
 | Missing or too long address (max 200 characters) | `"address": ""` | `address` |
 | Negative rent or bedrooms | `"bedrooms": -1` | `monthlyRent`, `bedrooms` |
-| Negative filter or page, or a page size outside 1 to 100 | `?maxRent=-5`, `?size=500` | `maxRent`, `minBedrooms`, `page`, `size` |
-| Number field that isn't a number | `?maxRent=abc`, `/listings/abc` | `maxRent`, `minBedrooms`, `id` |
+| Negative filter or page, or a page size outside 1 to 100 | `?maxRent=-5`, `?size=500` | `minRent`, `maxRent`, `minBedrooms`, `page`, `size` |
+| Minimum rent above the maximum | `?minRent=2000&maxRent=1000` | `minRent` |
+| Number field that isn't a number | `?maxRent=abc`, `/listings/abc` | `minRent`, `maxRent`, `minBedrooms`, `id` |
 | Move-in date that isn't a date | `?availableBy=soon` | `availableBy` |
 | Unknown sort (`rent`, `-rent` or `newest`) or search over 100 characters | `?sort=address` | `sort`, `q` |
 | Body that isn't valid JSON | `{"address": ` | `body` |
