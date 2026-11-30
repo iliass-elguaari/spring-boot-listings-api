@@ -63,6 +63,14 @@ class ListingRepositoryTest {
     }
 
     @Test
+    void rentRangeIncludesBothEnds() {
+        assertThat(addresses(repository.findAll(ListingSpecs.matching(950, 1400, null, null, null))))
+                .containsExactlyInAnyOrder("75 Laurier Ave E", "340 Gloucester St", "200 Rideau St");
+        assertThat(addresses(repository.findAll(ListingSpecs.rentAtLeast(1400))))
+                .containsExactlyInAnyOrder("200 Rideau St", "15 Sandy Hill Rd");
+    }
+
+    @Test
     void filtersReturnNothingWhenNoListingMatches() {
         assertThat(repository.findAll(ListingSpecs.rentAtMost(500))).isEmpty();
         assertThat(repository.findAll(ListingSpecs.bedroomsAtLeast(5))).isEmpty();

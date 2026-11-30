@@ -239,6 +239,40 @@ class ListingControllerTest {
     }
 
     @Test
+    void getWithRentRangeUsesFilteredQuery() throws Exception {
+        when(repository.findAll(anySpec(), any(Sort.class)))
+                .thenReturn(List.of(listing("200 Rideau St", 1400, 2)));
+
+        mvc.perform(get("/listings").param("minRent", "1200").param("maxRent", "1500"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].address").value("200 Rideau St"));
+        verify(repository, never()).findAll();
+    }
+
+    @Test
+    void getAllowsMinRentEqualToMaxRent() throws Exception {
+        when(repository.findAll(anySpec(), any(Sort.class))).thenReturn(List.of());
+
+        mvc.perform(get("/listings").param("minRent", "1000").param("maxRent", "1000"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void getRejectsMinRentAboveMaxRent() throws Exception {
+        mvc.perform(get("/listings").param("minRent", "2000").param("maxRent", "1000"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.minRent").value("minRent cannot be more than maxRent"));
+        verify(repository, never()).findAll(anySpec(), any(Sort.class));
+    }
+
+    @Test
+    void getRejectsNegativeMinRent() throws Exception {
+        mvc.perform(get("/listings").param("minRent", "-5"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.minRent").value("minRent cannot be negative"));
+    }
+
+    @Test
     void sortRentAsksRepositoryForCheapestFirst() throws Exception {
         when(repository.findAll(anySpec(), eq(Sort.by("monthlyRent").and(Sort.by("id"))))).thenReturn(List.of(
                 listing("75 Laurier Ave E", 950, 1),
