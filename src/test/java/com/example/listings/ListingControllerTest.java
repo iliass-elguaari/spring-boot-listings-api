@@ -493,4 +493,55 @@ class ListingControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.availableBy").value("availableBy must be a date like 2027-01-01"));
     }
+
+    @Test
+    void statsSummarizeTheMatchingRents() throws Exception {
+        when(repository.findAll(anySpec())).thenReturn(List.of(
+                listing("75 Laurier Ave E", 950, 1),
+                listing("200 Rideau St", 1400, 2),
+                listing("10 Daly Ave", 900, 1)));
+
+        mvc.perform(get("/listings/stats").param("maxRent", "1500"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.count").value(3))
+                .andExpect(jsonPath("$.minRent").value(900))
+                .andExpect(jsonPath("$.maxRent").value(1400))
+                .andExpect(jsonPath("$.averageRent").value(1083.33));
+    }
+
+    @Test
+    void statsWithNoMatchesHaveACountOfZeroAndNoRents() throws Exception {
+        when(repository.findAll(anySpec())).thenReturn(List.of());
+
+        mvc.perform(get("/listings/stats").param("q", "nowhere"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.count").value(0))
+                .andExpect(jsonPath("$.minRent").doesNotExist())
+                .andExpect(jsonPath("$.averageRent").doesNotExist());
+    }
+
+    @Test
+    void statsRejectMinRentAboveMaxRentLikeTheList() throws Exception {
+        mvc.perform(get("/listings/stats").param("minRent", "1500").param("maxRent", "1000"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.minRent").value("minRent cannot be more than maxRent"));
+
+        verify(repository, never()).findAll(anySpec());
+    }
+
+    @Test
+    void statsRejectANegativeFilter() throws Exception {
+        mvc.perform(get("/listings/stats").param("minBedrooms", "-1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.minBedrooms").value("minBedrooms cannot be negative"));
+    }
+
+    // "stats" must not be read as a listing id (that would be a 400 for a non-number id).
+    @Test
+    void statsPathIsNotMistakenForAnId() throws Exception {
+        when(repository.findAll(anySpec())).thenReturn(List.of());
+
+        mvc.perform(get("/listings/stats")).andExpect(status().isOk());
+        verify(repository, never()).findById(any());
+    }
 }

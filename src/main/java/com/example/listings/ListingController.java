@@ -65,10 +65,7 @@ public class ListingController {
             @RequestParam(required = false) @Min(value = 0, message = "page cannot be negative") Integer page,
             @RequestParam(required = false) @Min(value = 1, message = "size must be between 1 and " + MAX_PAGE_SIZE)
                     @Max(value = MAX_PAGE_SIZE, message = "size must be between 1 and " + MAX_PAGE_SIZE) Integer size){
-        if (minRent != null && maxRent != null && minRent > maxRent){
-            throw new InvalidFilterException("minRent", "minRent cannot be more than maxRent");
-        }
-        Specification<Listing> filters = ListingSpecs.matching(minRent, maxRent, minBedrooms, q, availableBy);
+        Specification<Listing> filters = filters(minRent, maxRent, minBedrooms, q, availableBy);
         Sort order = toSort(sort);
 
         // Without page or size the whole (filtered) list comes back, as before.
@@ -79,6 +76,28 @@ public class ListingController {
         PageRequest request = PageRequest.of(page == null ? 0 : page, size == null ? DEFAULT_PAGE_SIZE : size, order);
         Page<Listing> result = repository.findAll(filters, request);
         return withTotal(result.getTotalElements(), result.getContent());
+    }
+
+    // Same filters as GET /listings, but answers with a summary instead of the listings:
+    // GET /listings/stats?q=laurier&minBedrooms=2 -> {"count":3,"minRent":900,"maxRent":1450,"averageRent":1150.0}
+    // Handy for a search page that shows "3 places from $900 to $1450" before you scroll.
+    @Operation(summary = "Rent summary", description = "How many listings match and their lowest, highest and average monthly rent. Takes the same filters as List listings (q, minRent, maxRent, minBedrooms, availableBy). With no matches, count is 0 and the rent fields are null.")
+    @GetMapping("/stats")
+    public ListingStats getStats(
+            @RequestParam(required = false) @Min(value = 0, message = "minRent cannot be negative") Integer minRent,
+            @RequestParam(required = false) @Min(value = 0, message = "maxRent cannot be negative") Integer maxRent,
+            @RequestParam(required = false) @Min(value = 0, message = "minBedrooms cannot be negative") Integer minBedrooms,
+            @RequestParam(required = false) @Size(max = 100, message = "q must be at most 100 characters") String q,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate availableBy){
+        return ListingStats.of(repository.findAll(filters(minRent, maxRent, minBedrooms, q, availableBy)));
+    }
+
+    // Shared by the list and the stats so both reject a minRent above maxRent the same way.
+    private static Specification<Listing> filters(Integer minRent, Integer maxRent, Integer minBedrooms, String q, LocalDate availableBy){
+        if (minRent != null && maxRent != null && minRent > maxRent){
+            throw new InvalidFilterException("minRent", "minRent cannot be more than maxRent");
+        }
+        return ListingSpecs.matching(minRent, maxRent, minBedrooms, q, availableBy);
     }
 
     // X-Total-Count tells the client how many listings match in total,

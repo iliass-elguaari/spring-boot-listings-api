@@ -17,6 +17,7 @@ A small REST API for student housing listings, built to learn Spring Boot and Po
 - `GET /listings?sort=rent` lists the cheapest first, `sort=-rent` the most expensive first and `sort=newest` the most recently added first. It works with the filters too: `GET /listings?maxRent=1500&sort=-rent`. Any other value gets `400 Bad Request`
 - `GET /listings?page=0&size=20` returns one page at a time (size 1 to 100; `page` alone uses 20). Without `page` or `size` every match comes back. Either way the `X-Total-Count` header says how many listings match in total, so a client knows whether there's another page
 - Every listing includes `createdAt` and `updatedAt` (ISO 8601, UTC). The server sets them: `createdAt` when the listing is added and `updatedAt` on every edit, and any values a client sends are ignored
+- `GET /listings/stats` sums up the matches instead of listing them: `{"count":3,"minRent":900,"maxRent":1400,"averageRent":1083.33}`. It takes the same search filters (`q`, `minRent`, `maxRent`, `minBedrooms`, `availableBy`) and errors as `GET /listings`. With no matches `count` is `0` and the rents are `null`
 - `GET /listings/{id}` returns one listing, or `404 Not Found`
 - `PUT /listings/{id}` replaces a listing's address, rent and bedrooms (same validation as `POST`), or `404 Not Found`
 - `DELETE /listings/{id}` removes a listing (`204 No Content`), or `404 Not Found`
