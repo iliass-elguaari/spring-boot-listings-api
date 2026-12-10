@@ -49,7 +49,7 @@ Every bad request gets `400 Bad Request` in the same format, with one message pe
 All of this lives in `ApiErrorHandler`, a `@RestControllerAdvice` shared by every endpoint.
 
 ## Front end
-A small web page in `src/main/resources/static` lets you browse listings, search by address as you type, filter by max rent, minimum bedrooms and move-in date, sort by rent or newest, see when each listing was added, load results 10 at a time, post, edit and delete listings. Validation errors from the API show up under the field they belong to.
+A small web page in `src/main/resources/static` lets you browse listings, search by address as you type, filter by max rent, minimum bedrooms and move-in date, sort by rent or newest, see the rent range and average for everything that matches (from `GET /listings/stats`), see when each listing was added, load results 10 at a time, post, edit and delete listings. Validation errors from the API show up under the field they belong to.
 - **With the API running**, open `localhost:8080` and it reads and writes the real Postgres database.
 - **Live demo:** https://iliass-elguaari.github.io/spring-boot-listings-api/ runs the same page without a server. It switches to demo mode and keeps listings in your browser.
 

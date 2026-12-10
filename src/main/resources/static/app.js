@@ -59,12 +59,7 @@ async function fetchListings(filters, page) {
       $("demo-banner").hidden = false;
     }
   }
-  const matches = demoLoad().filter((l) =>
-    (!q || l.address.toLowerCase().includes(q.toLowerCase())) &&
-    (minRent == null || l.monthlyRent >= minRent) &&
-    (maxRent == null || l.monthlyRent <= maxRent) &&
-    (minBedrooms == null || l.bedrooms >= minBedrooms) &&
-    (!availableBy || !l.availableFrom || l.availableFrom <= availableBy));
+  const matches = demoMatches(filters);
   // Same order as the API: by rent or newest when asked, ties and the default by id.
   const time = (l) => (l.createdAt ? Date.parse(l.createdAt) : -Infinity);
   if (sort === "newest") {
@@ -75,6 +70,61 @@ async function fetchListings(filters, page) {
       (sort ? dir * (a.monthlyRent - b.monthlyRent) : 0) || a.id - b.id);
   }
   return { items: matches.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE), total: matches.length };
+}
+
+// The demo store's listings that pass the same filters the API uses.
+function demoMatches({ minRent, maxRent, minBedrooms, q, availableBy }) {
+  return demoLoad().filter((l) =>
+    (!q || l.address.toLowerCase().includes(q.toLowerCase())) &&
+    (minRent == null || l.monthlyRent >= minRent) &&
+    (maxRent == null || l.monthlyRent <= maxRent) &&
+    (minBedrooms == null || l.bedrooms >= minBedrooms) &&
+    (!availableBy || !l.availableFrom || l.availableFrom <= availableBy));
+}
+
+// Rent summary for everything that matches the filters (not just the page shown),
+// from GET /listings/stats: { count, minRent, maxRent, averageRent }.
+// Returns null if the API can't give one, and the page just hides the line.
+async function fetchStats(filters) {
+  const { minRent, maxRent, minBedrooms, q, availableBy } = filters;
+  if (!demo) {
+    try {
+      const params = new URLSearchParams();
+      if (minRent != null) params.set("minRent", minRent);
+      if (maxRent != null) params.set("maxRent", maxRent);
+      if (minBedrooms != null) params.set("minBedrooms", minBedrooms);
+      if (q) params.set("q", q);
+      if (availableBy) params.set("availableBy", availableBy);
+      const res = await fetch(`${API}/stats?${params}`, { headers: { Accept: "application/json" } });
+      const type = res.headers.get("content-type") || "";
+      if (res.ok && type.includes("application/json")) return await res.json();
+    } catch (_) { /* fall through */ }
+    return null;
+  }
+  // Demo mode: the same math as ListingStats on the server.
+  const rents = demoMatches(filters).map((l) => l.monthlyRent);
+  if (!rents.length) return { count: 0, minRent: null, maxRent: null, averageRent: null };
+  const sum = rents.reduce((a, b) => a + b, 0);
+  return {
+    count: rents.length,
+    minRent: Math.min(...rents),
+    maxRent: Math.max(...rents),
+    averageRent: Math.round((sum / rents.length) * 100) / 100,
+  };
+}
+
+// e.g. "Rent $780 to $1,400 · average $1,043/mo", or "Rent $950/mo" when they're all the same.
+function drawStats(stats) {
+  const line = $("rent-summary");
+  if (!stats || !stats.count) {
+    line.hidden = true;
+    return;
+  }
+  const avg = money(Math.round(stats.averageRent));
+  line.textContent = stats.minRent === stats.maxRent
+    ? `Rent ${money(stats.minRent)}/mo`
+    : `Rent ${money(stats.minRent)} to ${money(stats.maxRent)} · average ${avg}/mo`;
+  line.hidden = false;
 }
 
 // Error carrying the API's per-field messages, e.g. { monthlyRent: "monthlyRent cannot be negative" }
@@ -211,6 +261,8 @@ async function loadPage(append) {
   shown = append ? shown.concat(result.items) : result.items;
   total = result.total;
   drawList(shown);
+  // The summary covers every match, so it only changes when the filters do, not on "Load more".
+  if (!append) drawStats(await fetchStats(filters));
 }
 
 function drawList(list) {
