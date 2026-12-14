@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -15,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -205,6 +207,91 @@ class ListingControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.address").value("address is required"))
                 .andExpect(jsonPath("$.errors.monthlyRent").value("monthlyRent cannot be negative"));
+        verify(repository, never()).save(any(Listing.class));
+    }
+
+    private Listing storedListing() {
+        Listing existing = listing("75 Laurier Ave E", 950, 1);
+        existing.setAvailableFrom(LocalDate.of(2027, 1, 1));
+        when(repository.findById(1L)).thenReturn(Optional.of(existing));
+        when(repository.save(any(Listing.class))).thenAnswer(inv -> inv.getArgument(0));
+        return existing;
+    }
+
+    @Test
+    void patchChangesOnlyTheFieldsSent() throws Exception {
+        storedListing();
+
+        mvc.perform(patch("/listings/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"monthlyRent\":1000}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.monthlyRent").value(1000))
+                .andExpect(jsonPath("$.address").value("75 Laurier Ave E"))
+                .andExpect(jsonPath("$.bedrooms").value(1))
+                .andExpect(jsonPath("$.availableFrom").value("2027-01-01"));
+    }
+
+    @Test
+    void patchWithNullAvailableFromMakesItAvailableNow() throws Exception {
+        Listing existing = storedListing();
+
+        mvc.perform(patch("/listings/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"availableFrom\":null,\"bedrooms\":2}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bedrooms").value(2));
+        assertThat(existing.getAvailableFrom()).isNull();
+    }
+
+    @Test
+    void patchUsesTheSameRulesAsPostAndSavesNothingWhenWrong() throws Exception {
+        Listing existing = storedListing();
+
+        mvc.perform(patch("/listings/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"address\":\"\",\"monthlyRent\":-5}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.address").value("address is required"))
+                .andExpect(jsonPath("$.errors.monthlyRent").value("monthlyRent cannot be negative"));
+        verify(repository, never()).save(any(Listing.class));
+        assertThat(existing.getMonthlyRent()).isEqualTo(950);
+        assertThat(existing.getAddress()).isEqualTo("75 Laurier Ave E");
+    }
+
+    @Test
+    void patchRejectsWrongTypes() throws Exception {
+        storedListing();
+
+        mvc.perform(patch("/listings/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bedrooms\":\"two\",\"monthlyRent\":950.5,\"availableFrom\":\"soon\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.bedrooms").value("bedrooms must be a whole number"))
+                .andExpect(jsonPath("$.errors.monthlyRent").value("monthlyRent must be a whole number"))
+                .andExpect(jsonPath("$.errors.availableFrom").value("availableFrom must be a date like 2027-01-01"));
+        verify(repository, never()).save(any(Listing.class));
+    }
+
+    @Test
+    void patchRejectsFieldsTheServerOwns() throws Exception {
+        mvc.perform(patch("/listings/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"id\":5,\"createdAt\":\"2020-01-01T00:00:00Z\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.id").value("id can't be changed (use address, monthlyRent, bedrooms or availableFrom)"))
+                .andExpect(jsonPath("$.errors.createdAt").exists());
+        verify(repository, never()).save(any(Listing.class));
+    }
+
+    @Test
+    void patchReturns404WhenMissing() throws Exception {
+        when(repository.findById(99L)).thenReturn(Optional.empty());
+
+        mvc.perform(patch("/listings/99")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"monthlyRent\":900}"))
+                .andExpect(status().isNotFound());
         verify(repository, never()).save(any(Listing.class));
     }
 

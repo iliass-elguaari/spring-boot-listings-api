@@ -20,6 +20,7 @@ A small REST API for student housing listings, built to learn Spring Boot and Po
 - `GET /listings/stats` sums up the matches instead of listing them: `{"count":3,"minRent":900,"maxRent":1400,"averageRent":1083.33}`. It takes the same search filters (`q`, `minRent`, `maxRent`, `minBedrooms`, `availableBy`) and errors as `GET /listings`. With no matches `count` is `0` and the rents are `null`
 - `GET /listings/{id}` returns one listing, or `404 Not Found`
 - `PUT /listings/{id}` replaces a listing's address, rent and bedrooms (same validation as `POST`), or `404 Not Found`
+- `PATCH /listings/{id}` changes only the fields you send: `{"monthlyRent": 1000}` keeps everything else, and `{"availableFrom": null}` makes it available now. Same validation as `POST`, nothing is saved if any field is wrong, and `id` or the timestamps get `400` since the server owns them
 - `DELETE /listings/{id}` removes a listing (`204 No Content`), or `404 Not Found`
 
 ## API docs
@@ -44,6 +45,7 @@ Every bad request gets `400 Bad Request` in the same format, with one message pe
 | Number field that isn't a number | `?maxRent=abc`, `/listings/abc` | `minRent`, `maxRent`, `minBedrooms`, `id` |
 | Move-in date that isn't a date | `?availableBy=soon` | `availableBy` |
 | Unknown sort (`rent`, `-rent` or `newest`) or search over 100 characters | `?sort=address` | `sort`, `q` |
+| PATCH field the server owns, or a value of the wrong type | `{"id": 5}`, `{"bedrooms": "two"}` | the field's name |
 | Body that isn't valid JSON | `{"address": ` | `body` |
 
 All of this lives in `ApiErrorHandler`, a `@RestControllerAdvice` shared by every endpoint.

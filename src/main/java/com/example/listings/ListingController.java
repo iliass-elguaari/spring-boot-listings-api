@@ -2,7 +2,12 @@ package com.example.listings;
 
 import java.net.URI;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.IntConsumer;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -12,6 +17,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -23,7 +29,9 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Valid;
+import jakarta.validation.Validator;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
@@ -39,9 +47,11 @@ public class ListingController {
     static final int MAX_PAGE_SIZE = 100;
 
     private final ListingRepository repository;
+    private final Validator validator;
 
-    public ListingController(ListingRepository repository){
+    public ListingController(ListingRepository repository, Validator validator){
         this.repository = repository;
+        this.validator = validator;
     }
 
 
@@ -139,6 +149,85 @@ public class ListingController {
                     return ResponseEntity.ok(repository.save(existing));
                 })
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    // The fields a PATCH may change. id and the timestamps belong to the server.
+    static final Set<String> PATCHABLE_FIELDS = Set.of("address", "monthlyRent", "bedrooms", "availableFrom");
+
+    // Change only the fields in the body: {"monthlyRent": 1000} keeps the address, bedrooms and date.
+    // "availableFrom": null makes the listing available now. The result has to pass the same
+    // rules as POST and PUT, and nothing is saved if any field is wrong.
+    @Operation(summary = "Update some fields of a listing",
+            description = "Send only the fields to change (address, monthlyRent, bedrooms, availableFrom). "
+                    + "availableFrom: null means available now. Same validation as adding one. 404 if there is no listing with that id.")
+    @PatchMapping("/{id}")
+    public ResponseEntity<Listing> patchListing(@PathVariable Long id, @RequestBody Map<String, Object> changes){
+        Map<String, String> errors = new LinkedHashMap<>();
+        for (String field : changes.keySet()){
+            if (!PATCHABLE_FIELDS.contains(field)){
+                errors.put(field, field + " can't be changed (use address, monthlyRent, bedrooms or availableFrom)");
+            }
+        }
+        if (!errors.isEmpty()){
+            throw new InvalidFieldsException(errors);
+        }
+
+        return repository.findById(id)
+                .map(existing -> {
+                    // Work on a copy so a rejected PATCH never touches the stored listing.
+                    Listing updated = new Listing();
+                    updated.setAddress(existing.getAddress());
+                    updated.setMonthlyRent(existing.getMonthlyRent());
+                    updated.setBedrooms(existing.getBedrooms());
+                    updated.setAvailableFrom(existing.getAvailableFrom());
+
+                    if (changes.containsKey("address")){
+                        Object value = changes.get("address");
+                        if (value == null || value instanceof String){
+                            updated.setAddress((String) value);
+                        } else {
+                            errors.put("address", "address must be text");
+                        }
+                    }
+                    readWholeNumber(changes, "monthlyRent", errors, updated::setMonthlyRent);
+                    readWholeNumber(changes, "bedrooms", errors, updated::setBedrooms);
+                    if (changes.containsKey("availableFrom")){
+                        Object value = changes.get("availableFrom");
+                        try {
+                            updated.setAvailableFrom(value == null ? null : LocalDate.parse((String) value));
+                        } catch (ClassCastException | DateTimeParseException e){
+                            errors.put("availableFrom", "availableFrom must be a date like 2027-01-01");
+                        }
+                    }
+
+                    for (ConstraintViolation<Listing> violation : validator.validate(updated)){
+                        errors.putIfAbsent(violation.getPropertyPath().toString(), violation.getMessage());
+                    }
+                    if (!errors.isEmpty()){
+                        throw new InvalidFieldsException(errors);
+                    }
+
+                    existing.setAddress(updated.getAddress());
+                    existing.setMonthlyRent(updated.getMonthlyRent());
+                    existing.setBedrooms(updated.getBedrooms());
+                    existing.setAvailableFrom(updated.getAvailableFrom());
+                    return ResponseEntity.ok(repository.save(existing));
+                })
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    // JSON numbers arrive as Integer, Long or Double. Only a whole number that fits in an int is accepted.
+    private static void readWholeNumber(Map<String, Object> changes, String field, Map<String, String> errors,
+                                        IntConsumer setter){
+        if (!changes.containsKey(field)){
+            return;
+        }
+        Object value = changes.get(field);
+        if ((value instanceof Integer) || (value instanceof Long l && l >= Integer.MIN_VALUE && l <= Integer.MAX_VALUE)){
+            setter.accept(((Number) value).intValue());
+        } else {
+            errors.put(field, field + " must be a whole number");
+        }
     }
 
     @Operation(summary = "Delete a listing", description = "204 when deleted, 404 if there is no listing with that id.")

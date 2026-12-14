@@ -55,6 +55,12 @@ public class ApiErrorHandler {
         return badRequest(Map.of(e.getParameter(), e.getMessage()));
     }
 
+    // Several body fields at once, e.g. a PATCH with a negative rent and an empty address
+    @ExceptionHandler(InvalidFieldsException.class)
+    public ResponseEntity<Map<String, Map<String, String>>> handleInvalidFields(InvalidFieldsException e) {
+        return badRequest(new LinkedHashMap<>(e.getErrors()));
+    }
+
     // A query or path value of the wrong type, e.g. ?maxRent=abc, /listings/abc or ?availableBy=soon
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<Map<String, Map<String, String>>> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
