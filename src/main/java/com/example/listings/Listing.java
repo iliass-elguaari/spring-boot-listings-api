@@ -15,6 +15,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 
@@ -29,11 +30,15 @@ public class Listing {
     @Size(max = 200, message = "address must be at most 200 characters")
     private String address;
 
+    // Integer instead of int so a body that leaves them out gets a 400. With int,
+    // {"address": "..."} alone used to save a listing with rent 0 and 0 bedrooms.
+    @NotNull(message = "monthlyRent is required")
     @Min(value = 0, message = "monthlyRent cannot be negative")
-    private int monthlyRent;
+    private Integer monthlyRent;
 
+    @NotNull(message = "bedrooms is required")
     @Min(value = 0, message = "bedrooms cannot be negative")
-    private int bedrooms;
+    private Integer bedrooms;
 
     // First day a tenant can move in. Null means available now.
     private LocalDate availableFrom;
@@ -61,16 +66,16 @@ public class Listing {
     public void setAddress(String address) {
         this.address = address;
     }
-    public int getMonthlyRent() {
+    public Integer getMonthlyRent() {
         return monthlyRent;
     }
-    public void setMonthlyRent(int monthlyRent) {
+    public void setMonthlyRent(Integer monthlyRent) {
         this.monthlyRent = monthlyRent;
     }
-    public int getBedrooms() {
+    public Integer getBedrooms() {
         return bedrooms;
     }
-    public void setBedrooms(int bedrooms) {
+    public void setBedrooms(Integer bedrooms) {
         this.bedrooms = bedrooms;
     }
 

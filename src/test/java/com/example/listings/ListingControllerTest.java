@@ -110,6 +110,31 @@ class ListingControllerTest {
     }
 
     @Test
+    void postRejectsMissingRentAndBedrooms() throws Exception {
+        // Before, an address alone was saved as a free listing with 0 bedrooms.
+        mvc.perform(post("/listings").contentType(MediaType.APPLICATION_JSON).content("{\"address\":\"75 Laurier Ave E\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.monthlyRent").value("monthlyRent is required"))
+                .andExpect(jsonPath("$.errors.bedrooms").value("bedrooms is required"));
+        verify(repository, never()).save(any(Listing.class));
+    }
+
+    @Test
+    void postRejectsNullRent() throws Exception {
+        expectRejected("{\"address\":\"75 Laurier Ave E\",\"monthlyRent\":null,\"bedrooms\":1}",
+                "monthlyRent", "monthlyRent is required");
+    }
+
+    @Test
+    void postAcceptsZeroRentWhenItIsSent() throws Exception {
+        when(repository.save(any(Listing.class))).thenAnswer(inv -> inv.getArgument(0));
+        mvc.perform(post("/listings").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"address\":\"Free room\",\"monthlyRent\":0,\"bedrooms\":0}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.monthlyRent").value(0));
+    }
+
+    @Test
     void postRejectsNegativeBedrooms() throws Exception {
         expectRejected("{\"address\":\"75 Laurier Ave E\",\"monthlyRent\":950,\"bedrooms\":-1}",
                 "bedrooms", "bedrooms cannot be negative");
@@ -208,6 +233,20 @@ class ListingControllerTest {
                 .andExpect(jsonPath("$.errors.address").value("address is required"))
                 .andExpect(jsonPath("$.errors.monthlyRent").value("monthlyRent cannot be negative"));
         verify(repository, never()).save(any(Listing.class));
+    }
+
+    @Test
+    void putWithoutRentKeepsTheListingAsItWas() throws Exception {
+        Listing existing = listing("75 Laurier Ave E", 950, 1);
+        when(repository.findById(1L)).thenReturn(Optional.of(existing));
+
+        mvc.perform(put("/listings/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"address\":\"75 Laurier Ave E\",\"bedrooms\":2}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.monthlyRent").value("monthlyRent is required"));
+        verify(repository, never()).save(any(Listing.class));
+        assertThat(existing.getMonthlyRent()).isEqualTo(950);
     }
 
     private Listing storedListing() {

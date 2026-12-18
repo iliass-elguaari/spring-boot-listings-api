@@ -5,7 +5,7 @@
 A small REST API for student housing listings, built to learn Spring Boot and PostgreSQL.
 
 ## What it does
-- `POST /listings` adds a listing (address, monthly rent, bedrooms) and answers `201 Created` with a `Location` header pointing at it, e.g. `/listings/7`. The database picks the id, so an `id` in the body is ignored
+- `POST /listings` adds a listing (address, monthly rent and bedrooms are all required; `0` is fine but leaving one out gets `400`) and answers `201 Created` with a `Location` header pointing at it, e.g. `/listings/7`. The database picks the id, so an `id` in the body is ignored
 - `GET /listings` returns all listings
 - `GET /listings?maxRent=1000` returns listings at or under a rent
 - `GET /listings?minRent=800&maxRent=1200` returns listings in a rent range (both ends included). `minRent` works on its own too. A `minRent` above `maxRent` gets `400 Bad Request` under `minRent`
@@ -19,7 +19,7 @@ A small REST API for student housing listings, built to learn Spring Boot and Po
 - Every listing includes `createdAt` and `updatedAt` (ISO 8601, UTC). The server sets them: `createdAt` when the listing is added and `updatedAt` on every edit, and any values a client sends are ignored
 - `GET /listings/stats` sums up the matches instead of listing them: `{"count":3,"minRent":900,"maxRent":1400,"averageRent":1083.33}`. It takes the same search filters (`q`, `minRent`, `maxRent`, `minBedrooms`, `availableBy`) and errors as `GET /listings`. With no matches `count` is `0` and the rents are `null`
 - `GET /listings/{id}` returns one listing, or `404 Not Found`
-- `PUT /listings/{id}` replaces a listing's address, rent and bedrooms (same validation as `POST`), or `404 Not Found`
+- `PUT /listings/{id}` replaces a listing's address, rent, bedrooms and move-in date (same validation as `POST`, so a missing rent is a `400`, not a rent of 0), or `404 Not Found`
 - `PATCH /listings/{id}` changes only the fields you send: `{"monthlyRent": 1000}` keeps everything else, and `{"availableFrom": null}` makes it available now. Same validation as `POST`, nothing is saved if any field is wrong, and `id` or the timestamps get `400` since the server owns them
 - `DELETE /listings/{id}` removes a listing (`204 No Content`), or `404 Not Found`
 
@@ -39,7 +39,7 @@ Every bad request gets `400 Bad Request` in the same format, with one message pe
 | Problem | Example | Key in `errors` |
 | --- | --- | --- |
 | Missing or too long address (max 200 characters) | `"address": ""` | `address` |
-| Negative rent or bedrooms | `"bedrooms": -1` | `monthlyRent`, `bedrooms` |
+| Missing or negative rent or bedrooms | `"bedrooms": -1`, no `monthlyRent` | `monthlyRent`, `bedrooms` |
 | Negative filter or page, or a page size outside 1 to 100 | `?maxRent=-5`, `?size=500` | `minRent`, `maxRent`, `minBedrooms`, `page`, `size` |
 | Minimum rent above the maximum | `?minRent=2000&maxRent=1000` | `minRent` |
 | Number field that isn't a number | `?maxRent=abc`, `/listings/abc` | `minRent`, `maxRent`, `minBedrooms`, `id` |
